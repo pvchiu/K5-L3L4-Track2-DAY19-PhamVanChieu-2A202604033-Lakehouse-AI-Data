@@ -135,12 +135,28 @@ def run_direct_vs_catalog_drill(warehouse_dir: Optional[Path] = None) -> Dict[st
         - catalog_count_after_write: int
         - catalog_snapshot_advanced: bool
     """
-    _ = warehouse_dir
+
+    catalog = _new_catalog(warehouse_dir)
+    table_name = "logix.policy_chunks"
+    table = catalog.create_table(table_name)
+    snap_before, _ = table.append_rows(_load_rows("logix_corpus_v1.json"))
+
+    direct = DirectPathTableReader(table.metadata_path)
+    direct_count = len(direct.read_rows())
+    extra = {"chunk_id": "CHUNK-CATALOG-EXTRA", "text": "Catalog write demonstration"}
+    blocked = False
+    try:
+        direct.write_rows([extra])
+    except PermissionError:
+        blocked = True
+
+    catalog_table = catalog.load_table(table_name)
+    snap_after, _ = catalog_table.append_rows([extra])
     return {
-        "direct_read_count": 0,
-        "direct_write_blocked": False,
-        "catalog_count_after_write": 0,
-        "catalog_snapshot_advanced": False,
+        "direct_read_count": direct_count,
+        "direct_write_blocked": blocked,
+        "catalog_count_after_write": len(catalog_table.read_rows()),
+        "catalog_snapshot_advanced": snap_after > snap_before and catalog_table.current_snapshot_id == snap_after,
     }
 
 
