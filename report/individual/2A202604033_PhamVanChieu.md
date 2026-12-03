@@ -71,10 +71,8 @@ Trong file SQL tham khảo, `AT (VERSION => ...)` tương ứng với việc đ�
 
 ## 4. Quyết định kỹ thuật
 
-**Chọn một khung và xóa khung còn lại.**
+Ở M4, em dùng khóa `(chunk_hash, model_id, dimension)` để quyết định khi nào có thể dùng lại vector. Khi corpus chuyển từ v1 sang v2 ở 64 chiều, chỉ hai chunk đổi nội dung nên chỉ cần nhúng lại hai chunk. Khi chuyển sang 128 chiều, `dimension` trong khóa thay đổi nên cả tám chunk cần vector mới. Giữ các vector 64 chiều cho phép hai bộ vector cùng tồn tại trong lúc chuyển đổi. Đổi lại, bảng phải lưu thêm các vector 128 chiều, nên số dòng tăng từ 10 lên 18.
 
-- M3 — Append riêng chunk thu hồi. [Nêu file cần theo dõi, lý do chọn commit riêng và cách kiểm tra file sau từng pha.]
-- M4 — Khóa `(chunk_hash, model_id, dimension)`. Ở M4, em dùng khóa (chunk_hash, model_id, dimension) để quyết định khi nào có thể dùng lại vector. Khi corpus chuyển từ v1 sang v2 ở 64 chiều, chỉ hai chunk đổi nội dung nên chỉ cần nhúng lại hai chunk. Khi chuyển sang 128 chiều, dimension trong khóa thay đổi nên cả tám chunk cần vector mới. Giữ các vector 64 chiều cho phép hai bộ vector cùng tồn tại trong lúc chuyển đổi. Đổi lại, bảng phải lưu thêm các vector 128 chiều, nên số dòng tăng từ 10 lên 18
 ## 5. Khó khăn và cách xử lý
 
 Lệnh `python -m pip install` ban đầu chạy bằng Python 3.14 và thử build NumPy 2.0.2 từ mã nguồn. Quá trình dừng ở lỗi thiếu compiler. Khi tạo lại `.venv` bằng Python 3.12 và gọi trực tiếp interpreter trong môi trường đó, pip cài được bản wheel. Lệnh `& $py --version` trả `Python 3.12.10`. Lệnh `& $py -c "import numpy, pytest; print(numpy.__version__, pytest.__version__)"` trả `2.0.2 8.4.2`.
