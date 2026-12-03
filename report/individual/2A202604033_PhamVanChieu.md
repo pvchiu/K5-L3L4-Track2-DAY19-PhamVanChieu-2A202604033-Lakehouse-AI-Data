@@ -71,7 +71,10 @@ Trong file SQL tham khảo, `AT (VERSION => ...)` tương ứng với việc đ�
 
 ## 4. Quyết định kỹ thuật
 
-Ở M4, em dùng khóa `(chunk_hash, model_id, dimension)` để quyết định khi nào có thể dùng lại vector. Khi corpus chuyển từ v1 sang v2 ở 64 chiều, chỉ hai chunk đổi nội dung nên chỉ cần nhúng lại hai chunk. Khi chuyển sang 128 chiều, `dimension` trong khóa thay đổi nên cả tám chunk cần vector mới. Giữ các vector 64 chiều cho phép hai bộ vector cùng tồn tại trong lúc chuyển đổi. Bảng phải lưu thêm các vector 128 chiều, nên số dòng tăng từ 10 lên 18.
+**Chọn một khung và xóa khung còn lại.**
+
+- M3 — Append riêng chunk thu hồi. [Nêu file cần theo dõi, lý do chọn commit riêng và cách kiểm tra file sau từng pha.]
+- M4 — Khóa `(chunk_hash, model_id, dimension)`. Ở M4, em dùng khóa (chunk_hash, model_id, dimension) để quyết định khi nào có thể dùng lại vector. Khi corpus chuyển từ v1 sang v2 ở 64 chiều, chỉ hai chunk đổi nội dung nên chỉ cần nhúng lại hai chunk. Khi chuyển sang 128 chiều, dimension trong khóa thay đổi nên cả tám chunk cần vector mới. Giữ các vector 64 chiều cho phép hai bộ vector cùng tồn tại trong lúc chuyển đổi. Đổi lại, bảng phải lưu thêm các vector 128 chiều, nên số dòng tăng từ 10 lên 18
 ## 5. Khó khăn và cách xử lý
 
 Lệnh `python -m pip install` ban đầu chạy bằng Python 3.14 và thử build NumPy 2.0.2 từ mã nguồn. Quá trình dừng ở lỗi thiếu compiler. Khi tạo lại `.venv` bằng Python 3.12 và gọi trực tiếp interpreter trong môi trường đó, pip cài được bản wheel. Lệnh `& $py --version` trả `Python 3.12.10`. Lệnh `& $py -c "import numpy, pytest; print(numpy.__version__, pytest.__version__)"` trả `2.0.2 8.4.2`.
@@ -80,7 +83,7 @@ Lệnh `python -m pip install` ban đầu chạy bằng Python 3.14 và thử bu
 
 Kết quả tự kiểm gồm 8 test core, 20 test edge/FROZEN và 2 test stretch đạt. Ở M3, em có thể giải thích vì sao cần ghi `CHUNK-RECALL-01` vào file riêng và kiểm tra file sau từng thao tác. Logical delete làm chunk biến mất khỏi kết quả đọc mới nhất. Expire làm snapshot cũ không còn đọc được qua bảng. File vật lý chỉ bị xóa khi dọn orphan.
 
-Em dùng Codex để xử lý lỗi môi trường, trực tiếp triển khai các TODO trong `template.py` và chuẩn bị khung báo cáo. Em trực tiếp tạo môi trường Python 3.12, chạy các bộ test, lưu log và tạo `run_manifest.json` bằng lệnh đã hướng dẫn. Em cũng chỉnh sửa phần giải thích S1 về hai snapshot trước và sau khi xóa. Lệnh `& $py lab/tools/check_frozen.py` xác nhận 17/17 tệp khóa khớp.
+Em dùng Codex để xử lý lỗi môi trường, đưa ra một vài hướng triển khai các TODO trong `template.py` và chuẩn bị khung báo cáo. Em trực tiếp tạo môi trường Python 3.12, chạy các bộ test, lưu log và tạo `run_manifest.json` bằng lệnh đã hướng dẫn. Em cũng chỉnh sửa phần giải thích S1 về hai snapshot trước và sau khi xóa. Lệnh `& $py lab/tools/check_frozen.py` xác nhận 17/17 tệp khóa khớp.
 
 ## 7. Tài liệu tham khảo
 
