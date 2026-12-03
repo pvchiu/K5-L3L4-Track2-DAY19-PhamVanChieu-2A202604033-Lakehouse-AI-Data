@@ -180,15 +180,34 @@ def run_delete_but_still_there_drill(warehouse_dir: Optional[Path] = None) -> Di
            (`prior_snapshot_readable_after_expire == False`), and verify `recall_file.exists()` is STILL True!
         6. Call `table.remove_orphan_files()` -> verify `physical_file_exists_after_orphan_cleanup == False`.
     """
-    _ = warehouse_dir
+
+    table = _new_catalog(warehouse_dir).create_table("logix.policy_chunks")
+    table.append_rows(_load_rows("logix_corpus_v1.json"))
+    snap_before_delete, recall_file = table.append_rows(_load_rows("logix_recalled_chunk.json"))
+    recalled_id = "CHUNK-RECALL-01"
+
+    table.logical_delete([recalled_id])
+    latest = table.read_rows()
+    prior = table.read_rows(snapshot_id=snap_before_delete)
+    exists_after_delete = recall_file.exists()
+
+    table.expire_snapshots(keep_last=1)
+    prior_readable = True
+    try:
+        table.read_rows(snapshot_id=snap_before_delete)
+    except KeyError:
+        prior_readable = False
+    exists_after_expire = recall_file.exists()
+    removed_files = table.remove_orphan_files()
+
     return {
-        "present_in_latest": True,
-        "present_in_prior_snapshot": False,
-        "physical_file_exists_after_delete": False,
-        "prior_snapshot_readable_after_expire": True,
-        "physical_file_exists_after_expire_before_orphan": False,
-        "physical_file_exists_after_orphan_cleanup": True,
-        "removed_orphan_files": [],
+        "present_in_latest": any(row["chunk_id"] == recalled_id for row in latest),
+        "present_in_prior_snapshot": any(row["chunk_id"] == recalled_id for row in prior),
+        "physical_file_exists_after_delete": exists_after_delete,
+        "prior_snapshot_readable_after_expire": prior_readable,
+        "physical_file_exists_after_expire_before_orphan": exists_after_expire,
+        "physical_file_exists_after_orphan_cleanup": recall_file.exists(),
+        "removed_orphan_files": removed_files,
     }
 
 
