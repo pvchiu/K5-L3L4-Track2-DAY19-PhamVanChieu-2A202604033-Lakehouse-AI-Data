@@ -299,12 +299,23 @@ def run_partition_pruning_drill(warehouse_dir: Optional[Path] = None) -> Dict[st
     append each document's chunks into separate data files by depot/region, and verify
     `explain_pruning(region_prefix='HN', depot_id='HN-CG')` skips non-matching files (`files_pruned >= 2`).
     """
-    _ = warehouse_dir
+
+    table = _new_catalog(warehouse_dir).create_table(
+        "logix.policy_chunks_partitioned",
+        partition_spec={"depot_buckets": 4, "region_truncate": 2},
+    )
+    rows_by_depot = {}
+    for row in _load_rows("logix_corpus_v1.json"):
+        rows_by_depot.setdefault(row["depot_id"], []).append(row)
+    for rows in rows_by_depot.values():
+        table.append_rows(rows)
+
+    plan = table.explain_pruning(region_prefix="HN", depot_id="HN-CG")
     return {
-        "total_files": 0,
-        "files_scanned": 0,
-        "files_pruned": 0,
-        "matched_chunk_ids": [],
+        "total_files": plan["total_files"],
+        "files_scanned": plan["files_scanned"],
+        "files_pruned": plan["files_pruned"],
+        "matched_chunk_ids": sorted(row["chunk_id"] for row in plan["matched_rows"]),
     }
 
 
